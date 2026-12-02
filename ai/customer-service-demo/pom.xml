@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>lan.chaos</groupId>
+        <artifactId>chaos-parent-jdk17</artifactId>
+        <version>1.0-SNAPSHOT</version>
+        <relativePath>../../chaos-parents/chaos-parent-jdk17/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>customer-service-demo</artifactId>
+    <packaging>jar</packaging>
+    <name>customer-service-demo</name>
+    <description>综合实战：企业级智能客服中台（WebFlux + SSE + Resilience4j + Redis + Spring AI + 可观测性）</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>lan.chaos</groupId>
+                <artifactId>chaos-dependencies-spring-boot3</artifactId>
+                <version>1.0-SNAPSHOT</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <!-- ========== 接入层：WebFlux 非阻塞 SSE 长连接 ========== -->
+        <!-- 排除 starter-web：WebFlux 与 MVC 互斥，用 Netty 扛 SSE 避免 Tomcat 线程耗尽 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
+        </dependency>
+
+        <!-- ========== 模型适配层：Spring AI ========== -->
+        <!-- OpenAI 兼容 starter：统一对接本地 llama.cpp llama-server 或任意兼容端点 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+        <!-- 向量库抽象：VectorStore 接口 + SimpleVectorStore/SearchRequest 等 RAG 组件 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-vector-store</artifactId>
+        </dependency>
+        <!-- PgVector 向量库（可选）：生产级持久化存储，由 pgvector profile 启用；
+             未启用时走 SimpleVectorStore 内存版，业务代码面向 VectorStore 抽象不变 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-vector-store-pgvector</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- ========== 治理层：响应式熔断降级 ========== -->
+        <!-- Boot 3 环境 starter：注解驱动 CircuitBreaker 配置 -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot3</artifactId>
+        </dependency>
+        <!-- Reactor 扩展：把 CircuitBreaker 变成 Flux/Mono 装饰算子，避免注解 AOP 缓冲响应体破坏 SSE 流式 -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-reactor</artifactId>
+        </dependency>
+
+        <!-- ========== 缓存层：多级缓存 ========== -->
+        <!-- Caffeine 本地缓存 + Spring Cache 抽象 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <!-- 响应式 Redis：降级兜底时从缓存读历史相似问题答案 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+
+        <!-- ========== 可观测性：Micrometer + Prometheus ========== -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <!-- ========== 工具 ========== -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- ========== 测试 ========== -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Reactor 测试利器：StepVerifier 是验证 Flux 语义、背压、心跳的标准姿势 -->
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Embedded Redis 单测场景：HikariCP + Lettuce 测试环境里用嵌入式 Redis 验证多级缓存链路 -->
+        <!-- 未接入前先用 MockedStatic + wiremock 模拟；接入时加 Testcontainers Redis -->
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- Spring AI @Tool 依赖编译期保留参数名，否则 Function Calling 绑定失败 -->
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- UTF-8 防止 Windows fork JVM 跟随 GBK 导致控制台乱码 -->
+                    <argLine>-Dfile.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>lan.chaos.customerservice.CustomerServiceApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

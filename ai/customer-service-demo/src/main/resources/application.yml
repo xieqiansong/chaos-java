@@ -1,0 +1,82 @@
+server:
+  # 优雅关闭：允许 SSE 长连接在关闭信号到达后继续完成，而不是被硬断
+  shutdown: graceful
+  netty:
+    # SSE 长连接需要较长的 read timeout（心跳会保持活跃），避免 Nginx/Netty 断链
+    connection-timeout: 60s
+
+spring:
+  application:
+    name: customer-service-demo
+
+  # ---- 开发 profile：无外部依赖，用本地 llama-server 或 mock ----
+  ai:
+    openai:
+      # 默认指向本地 llama.cpp llama-server（OpenAI 兼容端点）
+      # 若用云端模型，改 api-key 和 base-url 即可
+      api-key: ${SPRING_AI_API_KEY:sk-local-dev}
+      base-url: ${SPRING_AI_BASE_URL:http://localhost:8080/v1}
+      chat:
+        options:
+          model: ${SPRING_AI_MODEL:qwen3.5}
+          temperature: 0.3
+
+  # ---- Redis 默认关闭（开发环境不强制），redis profile 启用 ----
+  # redis:
+  #   host: ${REDIS_HOST:localhost}
+  #   port: ${REDIS_PORT:6379}
+
+# ---- Resilience4j 熔断配置 ----
+# 熔断器实例名 aiModel，对应 StreamingChatService 里注册的 CircuitBreaker
+resilience4j:
+  circuitbreaker:
+    # 关闭 actuator 默认端点可能暴露的内部状态细节
+    configs:
+      default:
+        # 熔断器打开后等待多久进入半开状态
+        wait-duration-in-open-state: 30s
+        # 半开状态允许的探测调用数
+        permitted-number-of-calls-in-half-open-state: 5
+        # 滑动窗口大小（用最近 N 次调用统计）
+        sliding-window-size: 100
+        # 失败率阈值：窗口内失败调用占比 >= 此值则打开熔断器
+        failure-rate-threshold: 50
+        # 慢调用阈值：超过此时长视为失败（秒）
+        slow-call-rate-threshold: 50
+        slow-call-duration-threshold: 10s
+        # 基于调用数而非耗时的滑动窗口
+        sliding-window-type: COUNT_BASED
+      aiModel:
+        # AI 模型调用更敏感：20 次窗口，10% 失败就熔断（模型偶发超时很常见）
+        sliding-window-size: 20
+        failure-rate-threshold: 10
+        slow-call-duration-threshold: 8s
+        wait-duration-in-open-state: 20s
+        permitted-number-of-calls-in-half-open-state: 3
+
+# ---- 多级缓存配置 ----
+ai:
+  cache:
+    # 本地缓存 TTL（秒）
+    local-ttl-seconds: 300
+    # Redis 缓存 TTL（秒）
+    redis-ttl-seconds: 3600
+  # SSE 心跳间隔（秒）：防止 Nginx/网关 proxy_read_timeout 断开
+  heartbeat-interval-seconds: 15
+  # 整体超时（秒）：防止长尾连接挂死
+  stream-timeout-seconds: 30
+  # 默认兜底话术
+  fallback-message: "抱歉，当前智能助手繁忙，请稍后再试或转人工客服。"
+
+# ---- Actuator 可观测性 ----
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}

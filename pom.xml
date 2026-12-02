@@ -22,6 +22,7 @@
         <module>chaos-parents/chaos-dependencies-spring-boot3</module>
         <module>chaos-parents/chaos-dependencies-spring-boot4</module>
 
+        <module>ai/customer-service-demo</module>
         <module>ai/mcp-server-demo</module>
         <module>ai/springai-demo</module>
 
