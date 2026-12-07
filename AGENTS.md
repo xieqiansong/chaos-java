@@ -126,7 +126,7 @@ GitHub Actions（或等价 Runner）分阶段：
 ### 8.1 目录与 BOM 归属：技术域优先，版本是模块属性
 
 - 目录按**技术域**组织（见根 `README.md` 模块总览）：`cache` / `mq` / `distributed` / `microservice` / `persistence` / `ai` / `office` / `engineering` / `crypto` / `showcase` / `java-core` / `jdk-features` / `tools`。
-- JDK / Spring Boot 版本**不进目录名**，由每模块的 pom 属性收口：挂 `chaos-bom-springboot2`（SB 2.7.18，release 8）/ `chaos-bom-springboot3`（SB 3.5.14，release 17 或 21）/ `chaos-bom-springboot4`（SB 4.0.7，release 25）。
+- JDK / Spring Boot 版本**不进目录名**，由每模块的 pom 属性收口：按 SB 版本挂 `chaos-bom-springboot2/3/4`（版本号以 BOM 为准）。
 - 技术对 JDK/SB 有强约束（依赖库字节码要求，如 `mybatis-plus-jsqlparser` 需 JDK 11+）→ 挂对应 BOM 并设 `release`；同一技术点因字节码地板分两条主线时（如 MyBatis-Plus `jdk8` 与 `jdk11` 两版），两模块并存、各自说明差异。
 - `jdk-features/` 保留版本轴：仅承载「JDK 新特性」这类**主题本身就是版本**的模块（`jdk11-base` / `jdk17-base` / `jdk21-base` / `jdk25-base`）；`java-core/` 收 Java 内功合集。
 
@@ -141,8 +141,8 @@ GitHub Actions（或等价 Runner）分阶段：
 ### 8.3 版本与工程约定
 
 - 依赖版本、测试框架版本与插件（surefire / failsafe / JaCoCo / `stress` profile）统一在三条 BOM（`chaos-bom-springboot2/3/4`）的 `dependencyManagement` / `pluginManagement` 收口；跨 SB 版本安全的件（junit-bom / assertj / mockito / testcontainers 等）可在根 `pom.xml` 收口。子模块不写版本号。
-- 引入新组件前先查对应 BOM 是否已管理该版本；确需覆盖时在子模块显式声明并注释原因。
-- 模块 `maven.compiler.release` 按所挂 BOM 设（SB2→8，部分 11；SB3→17 或 21；SB4→25），不写 `source`/`target`。
+- 引入新组件前先查对应 BOM 是否已管理；确需覆盖时在子模块显式声明并注释原因。
+- 模块 `maven.compiler.release` 按所挂 BOM 设，不写 `source`/`target`。
 
 ### 8.4 README 定位
 
